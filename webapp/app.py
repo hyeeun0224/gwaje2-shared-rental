@@ -133,6 +133,20 @@ def post_command():
     if action not in ("rent", "return"):
         return jsonify({"ok": False, "message": "rent 또는 return을 입력하세요.", "state": _serialize(_load())}), 400
 
+    # 화면에서 비어 있는 칸만 먼저 걸러 안내 문구를 분명히 한다.
+    # 재고·기한·연체료 같은 규칙 판정은 아래 core.handle_text 가 그대로 담당한다.
+    blanks = [
+        (item, "품목을 선택하세요."),
+        (quantity, "수량은 1개 이상 입력하세요."),
+        (user, "사용자 이름을 입력하세요."),
+        (day, "날짜를 입력하세요. 예: 12/1"),
+    ]
+    for value, message in blanks:
+        if not value:
+            return jsonify(
+                {"ok": False, "message": message, "state": _serialize(_load())}
+            ), 400
+
     # 콘솔 프로그램과 완전히 같은 명령 문자열 형식으로 변환해 넘긴다.
     line = " ".join([action, item, quantity, user, day])
 
@@ -156,6 +170,22 @@ def reset():
     if STATE_PATH.exists():
         STATE_PATH.unlink()
     return jsonify({"ok": True, "state": _serialize(_load())})
+
+
+@app.errorhandler(Exception)
+def handle_error(error):
+    """API 경로에서 예상하지 못한 오류가 나면 HTML 대신 JSON 으로 알린다."""
+    if not request.path.startswith("/api/"):
+        raise error
+    return (
+        jsonify(
+            {
+                "ok": False,
+                "message": "서버가 요청을 처리하지 못했습니다. 터미널 로그와 저장 파일을 확인하세요.",
+            }
+        ),
+        500,
+    )
 
 
 @app.get("/api/health")

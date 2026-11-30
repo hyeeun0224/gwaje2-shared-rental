@@ -225,7 +225,7 @@ function setAction(action) {
   document.querySelectorAll(".seg").forEach((b) => {
     const on = b.dataset.action === action;
     b.classList.toggle("is-active", on);
-    b.setAttribute("aria-selected", String(on));
+    b.setAttribute("aria-pressed", String(on));
   });
   ui.submit.dataset.mode = action;
   ui.submit.querySelector(".submit-label").textContent = action === "rent" ? "대여 처리" : "반납 처리";

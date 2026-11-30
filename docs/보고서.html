@@ -11,7 +11,7 @@
     margin: 0;
     font-family: "Noto Sans CJK KR", "Noto Sans KR", sans-serif;
     font-size: 9.3pt;
-    line-height: 1.48;
+    line-height: 1.44;
     color: #1f231e;
   }
   h1 { font-size: 17pt; margin: 0 0 2mm; letter-spacing: -0.3pt; }
@@ -174,8 +174,7 @@ def calculate_fee(item, late_days, quantity=1):
 <table>
   <tr><th style="width:38%">입력</th><th style="width:32%">출력 문구</th><th>확인</th></tr>
   <tr><td><code>rent 보조배터리 0 a 12/1</code></td><td>수량은 1개 이상 입력하세요.</td><td class="num">통과</td></tr>
-  <tr><td><code>rent 보조배터리 x a 12/1</code></td><td>날짜 또는 수량을 올바르게 입력하세요.</td><td class="num">통과</td></tr>
-  <tr><td><code>rent 보조배터리 1 a 13/45</code></td><td>날짜 또는 수량을 올바르게 입력하세요.</td><td class="num">통과</td></tr>
+  <tr><td><code>rent 보조배터리 x a 12/1</code><br><code>rent 보조배터리 1 a 13/45</code></td><td>날짜 또는 수량을 올바르게 입력하세요.</td><td class="num">통과</td></tr>
   <tr><td><code>rent 자전거 1 a 12/1</code></td><td>등록되지 않은 품목입니다.</td><td class="num">통과</td></tr>
   <tr><td><code>buy 우산 1 a 12/1</code></td><td>rent 또는 return을 입력하세요.</td><td class="num">통과</td></tr>
   <tr><td><code>rent 우산 1 a</code></td><td>입력 형식: rent 품목 수량 사용자 날짜 또는 return 품목 수량 사용자 날짜</td><td class="num">통과</td></tr>
@@ -200,7 +199,7 @@ def calculate_fee(item, late_days, quantity=1):
   <div><b>응답 → 화면 갱신</b>결과 문자열 · 상태 JSON</div>
 </div>
 
-<p>웹 계층에는 판정 코드가 없다. <code>app.py</code> 는 입력을 콘솔과 같은 형식의 문자열로 조립해 <code>core.handle_text()</code> 에 넘기고, 돌아온 결과 문자열과 상태를 JSON으로 화면에 전달한다. 따라서 콘솔에서 검증한 기한·연체료·재고·저장 규칙이 웹에서도 그대로 적용된다. 품목 카드에 보이는 대여 기간도 화면에 적어 둔 숫자가 아니라 <code>core.RULES[name].period</code> 에서 읽는다.</p>
+<p>웹 계층에는 판정 코드가 없다. <code>app.py</code> 가 직접 하는 일은 입력을 콘솔과 같은 형식의 문자열로 조립하는 것, 비어 있는 칸을 안내하는 것, 결과 JSON을 화면에 넘기는 것뿐이다. 재고·기한·연체료 판정은 모두 <code>core.handle_text()</code> 가 하므로 콘솔에서 검증한 규칙이 웹에서도 그대로 적용된다. 품목 카드의 대여 기간도 화면에 적어 둔 숫자가 아니라 <code>core.RULES[name].period</code> 에서 읽는다.</p>
 
 <h3>4.2 저장되는 값과 저장 시점</h3>
 <table>
@@ -221,24 +220,26 @@ def calculate_fee(item, late_days, quantity=1):
 <table>
   <tr><th style="width:38%">구분</th><th class="num" style="width:14%">검사 수</th><th>내용</th></tr>
   <tr><td>1부 개선 전 · 후 비교</td><td class="num">14</td><td>6개 묶음 × (출력 비교 + 저장 JSON 비교) + 오류 후 재고 2건</td></tr>
-  <tr><td>2-1 정상 대여 · 반납</td><td class="num">5</td><td>기한, 재고, 연체 없음 문구, 반납 후 재고 복구, 기록 정리</td></tr>
-  <tr><td>2-2 경계 상황</td><td class="num">5</td><td>재고 초과 거절, 재고 유지, 기한 당일 반납(연체 0일), 부분 반납</td></tr>
-  <tr><td>2-3 잘못된 입력</td><td class="num">10</td><td>3.4절의 문구 7종 + 재고 유지 + 반납 수량 초과 + 빠른 반납 날짜</td></tr>
+  <tr><td>2-1 정상 · 2-2 경계</td><td class="num">10</td><td>기한, 재고, 연체 없음, 재고 복구, 재고 초과 거절, 기한 당일 반납(연체 0일), 부분 반납</td></tr>
+  <tr><td>2-3 잘못된 입력</td><td class="num">10</td><td>3.4절의 문구 7종 + 오류 후 재고 유지 + 반납 수량 초과 + 빠른 반납 날짜</td></tr>
   <tr><td>2-4 연체료와 상한</td><td class="num">6</td><td>4,500 / 5,000 / 상한 5,000, 담요 1,000 고정, 우산 0원, 담요 3장</td></tr>
-  <tr><td>2-5 변경 구조 확인</td><td class="num">7</td><td><code>FeeCap</code> 타입, <code>inner</code> 가 <code>BatteryRule</code>, 기간 2일 유지, 상한 없는 규칙 50,000원, 상한 값 교체</td></tr>
-  <tr><td>2-6 저장 파일</td><td class="num">4</td><td>파일 생성, 저장된 재고, 기록 항목 5개, 다시 읽은 기한</td></tr>
+  <tr><td>2-5 구조 · 2-6 저장</td><td class="num">11</td><td><code>FeeCap</code> 타입, <code>inner</code> 가 <code>BatteryRule</code>, 기간 유지, 상한 값 교체, 파일 생성·재고·기록 항목·다시 읽은 기한</td></tr>
   <tr><td><b>합계</b></td><td class="num"><b>51</b></td><td>실패 0건</td></tr>
 </table>
 
 <h3>5.2 웹 화면 동작 확인</h3>
-<p>서버를 띄워 직접 확인했다. 보조배터리를 1/1에 대여하면 기한이 1/3으로 나오고, 1/19 반납은 연체 16일 · 5,000원(상한)이다. 우산 9자루는 "재고 부족입니다. 현재 재고는 4개입니다.", 없는 동작은 "rent 또는 return을 입력하세요.", 13/45 는 "날짜 또는 수량을 올바르게 입력하세요." 로 거절됐다. 초기화 버튼은 상태 파일을 지운다.</p>
+<p>서버를 띄워 화면에서 직접 확인했다. 보조배터리를 1/1에 대여하면 기한이 1/3으로 나오고, 1/19 반납은 연체 16일 · 5,000원(상한)이다. 우산 9자루는 "재고 부족입니다. 현재 재고는 4개입니다.", 13/45 는 "날짜 또는 수량을 올바르게 입력하세요." 로 거절되고, 2장 대여한 담요를 1장만 반납하면 기록 수량이 1로 줄어든다. 초기화 버튼은 상태 파일을 지운다.</p>
+<table>
+  <tr><th style="width:20%">점검</th><th style="width:46%">방법</th><th>결과</th></tr>
+  <tr><td>화면 기능</td><td>대여 · 반납 · 부분 반납 · 재고 초과 · 상한 · 기록 없는 반납을 화면에서 실행</td><td>콘솔과 같은 문구로 처리·거절</td></tr>
+  <tr><td>화면 품질</td><td>1440 / 1024 / 768 / 390px 가로 스크롤, 콘솔·네트워크 오류, 폼 라벨·<code>aria-live</code>·<code>aria-pressed</code>, 빈 칸 요청, 서버 미실행</td><td>스크롤·오류 0건, 접근성 속성 적용, 빈 칸은 400 과 안내 문구</td></tr>
+</table>
 
 <h3>5.3 장단점</h3>
 <table>
   <tr><th style="width:22%">선택</th><th>장점</th><th>단점</th></tr>
   <tr><td>Strategy (규칙 클래스)</td><td>품목 추가가 클래스 하나로 끝나고, 기간과 연체료가 한 곳에 모여 어긋날 수 없다.</td><td>파일과 클래스 수가 늘어 작은 과제에서는 구조가 무거워 보인다.</td></tr>
   <tr><td>Decorator (FeeCap)</td><td>기존 규칙 클래스를 고치지 않고 상한만 덧붙인다. 상한 값이나 대상 품목을 <code>RULES</code> 한 줄로 바꿀 수 있다.</td><td>감싼 객체를 한 단계 거치므로 <code>period</code> 같은 속성을 넘겨 주는 코드가 필요하다.</td></tr>
-  <tr><td>JSON 파일 저장</td><td>별도 설치 없이 상태가 유지되고, 저장 내용을 눈으로 확인할 수 있다.</td><td>동시에 두 명이 쓰면 나중 저장이 앞 저장을 덮어쓴다.</td></tr>
   <tr><td>웹 계층 분리</td><td>콘솔과 웹이 같은 함수를 쓰므로 규칙을 한 번만 고치면 양쪽에 반영된다.</td><td>서버를 띄워야 화면을 볼 수 있다(README에 실행 명령 기재).</td></tr>
 </table>
 
@@ -262,13 +263,12 @@ def calculate_fee(item, late_days, quantity=1):
 
 <h3>5.5 출처</h3>
 <ul class="small">
-  <li>Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides, <i>Design Patterns: Elements of Reusable Object-Oriented Software</i>, Addison-Wesley, 1994 — Strategy(330쪽), Decorator(175쪽).</li>
-  <li>Python Software Foundation, <a href="https://docs.python.org/3/library/functions.html#property">Built-in Functions — property</a>, <a href="https://docs.python.org/3/library/datetime.html">datetime</a>, <a href="https://docs.python.org/3/library/json.html">json</a> (2026. 11. 확인).</li>
-  <li>Flask, <a href="https://flask.palletsprojects.com/en/stable/quickstart/">Quickstart</a> — 라우팅과 <code>jsonify</code> 사용법.</li>
+  <li>Erich Gamma 외, <i>Design Patterns: Elements of Reusable Object-Oriented Software</i>, Addison-Wesley, 1994 — Strategy(330쪽), Decorator(175쪽).</li>
+  <li>Python Software Foundation, <a href="https://docs.python.org/3/library/functions.html#property">property</a> · <a href="https://docs.python.org/3/library/datetime.html">datetime</a> · <a href="https://docs.python.org/3/library/json.html">json</a>, Flask <a href="https://flask.palletsprojects.com/en/stable/quickstart/">Quickstart</a> (2026. 11. 확인).</li>
 </ul>
 
 <h3>5.6 배운 점</h3>
-<p>규칙을 데이터가 아니라 객체로 두면 "고치지 않고 덧붙인다"는 선택이 가능해진다. 상한 하나를 넣기 위해 규칙 클래스 세 개를 손대는 대신 감싸는 객체 하나를 추가했고, 그 덕분에 2단계 코드가 3단계에서도 그대로 남았다. 또 검사를 "통과했다"는 말만 남기지 않고 예상과 실제를 함께 출력하도록 만들면서, 보고서에 적는 숫자와 실제 실행 결과가 어긋나지 않게 관리하는 방법을 익혔다.</p>
+<p>규칙을 객체로 두면 "고치지 않고 덧붙인다"는 선택이 가능해진다. 상한 하나를 넣으려고 규칙 클래스를 세 개 손대는 대신 감싸는 객체 하나를 추가했고, 그 덕분에 2단계 코드가 3단계에서도 그대로 남았다. 검사도 통과 여부만 적지 않고 예상과 실제를 함께 출력하게 만들어, 보고서의 숫자와 실행 결과가 어긋나지 않게 관리하는 법을 익혔다.</p>
 
 </body>
 </html>

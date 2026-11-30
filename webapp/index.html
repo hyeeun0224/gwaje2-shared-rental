@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f4f3a'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='%23f5f1e6' font-family='serif'%3E%E5%85%B1%3C/text%3E%3C/svg%3E" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>공유 물품 대여 · 대여 데스크</title>
 <meta name="description" content="보조배터리·담요·우산을 대여하고 반납하는 공유 물품 대여 웹 프로그램" />
@@ -43,9 +44,9 @@
     <section class="card desk" aria-labelledby="desk-title">
       <div class="card-head">
         <h2 id="desk-title">대여 데스크</h2>
-        <div class="segmented" role="tablist" aria-label="동작 선택">
-          <button class="seg is-active" role="tab" aria-selected="true" data-action="rent">대여</button>
-          <button class="seg" role="tab" aria-selected="false" data-action="return">반납</button>
+        <div class="segmented" role="group" aria-label="동작 선택">
+          <button type="button" class="seg is-active" aria-pressed="true" data-action="rent">대여</button>
+          <button type="button" class="seg" aria-pressed="false" data-action="return">반납</button>
         </div>
       </div>
 
