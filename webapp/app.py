@@ -95,7 +95,7 @@ def _serialize(state):
                 "name": name,
                 "stock": state["stock"][name],
                 "total": core.DEFAULT_STOCK[name],
-                "period": rule["period"],
+                "period": rule.period,
                 "fee_text": FEE_TEXT.get(name, "-"),
                 "unit": ITEM_INFO[name]["unit"],
                 "summary": ITEM_INFO[name]["summary"],

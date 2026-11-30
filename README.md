@@ -9,7 +9,7 @@
 |---|---|
 | 콘솔 버전 | `rental_before.py` → `rental_after.py`(Strategy 패턴) → `rental_changed.py`(수량·날짜·연체료 상한) |
 | 웹 버전 | `webapp/` — Flask + HTML/CSS/JS, `rental_changed.py` 의 함수를 직접 호출 |
-| 검사 | `test_rental.py` — 19개 항목 전부 통과 (`test_results.txt`) |
+| 검사 | `test_rental.py` — 51개 항목 전부 통과 (`test_results.txt`) |
 
 ---
 
@@ -19,7 +19,7 @@
 # 1) 콘솔 버전
 python rental_changed.py
 
-# 2) 검사 (19개 항목)
+# 2) 검사 (51개 항목)
 python test_rental.py
 
 # 3) 웹 버전
@@ -64,14 +64,14 @@ rental_changed.handle_text()   ← 과제에서 제출한 함수 그대로
 
 | 확인 항목 | 웹 화면에서의 결과 | 근거 코드 |
 |---|---|---|
-| 보조배터리 대여 기한 2일 | `11/30` 대여 → `반납 기한: 12/2` | `RULES["보조배터리"]["period"] = 2` |
-| 보조배터리 연체료 1일 500원 | `12/9` 반납 → 연체 7일, **3,500원** | `calculate_fee()` daily |
-| 연체료 상한 5,000원 | `12/28` 반납 → 연체 26일, **5,000원** | `min(fee, max_fee)` |
-| 담요 연체료 고정 1,000원 | 연체 시 1개당 1,000원 | `fee_type = fixed` |
-| 우산 연체료 없음 | 연체해도 0원 | `fee_type = none` |
+| 보조배터리 대여 기한 2일 | `11/30` 대여 → `반납 기한: 12/2` | `BatteryRule.period = 2` (→ `FeeCap.period`) |
+| 보조배터리 연체료 1일 500원 | `12/9` 반납 → 연체 7일, **3,500원** | `BatteryRule.late_fee()` = `late_days * 500` |
+| 연체료 상한 5,000원 | `12/28` 반납 → 연체 26일, **5,000원** | `FeeCap.late_fee()` = `min(inner.late_fee(), cap)` |
+| 담요 연체료 고정 1,000원 | 연체 시 1개당 1,000원 | `BlanketRule.late_fee()` |
+| 우산 연체료 없음 | 연체해도 0원 | `UmbrellaRule.late_fee()` |
 | 재고 초과 거절 | 우산 5개 대여 → `재고 부족입니다. 현재 재고는 4개입니다.` | `quantity > available` |
 | 대여 기록 없음 | `대여 기록이 없습니다.` | `matches` 검사 |
-| 수량 단위 부분 반납 | 2개 대여 후 1개 반납 → 기록 수량 1로 차감 | `loan["quantity"] -= quantity` |
+| 수량 단위 부분 반납 | 2개 대여 후 1개 반납 → 기록 수량 1로 차감 | `loan["quantity"] -= quantity` (rental_changed.py 251행) |
 | JSON 저장 | 앱을 껐다 켜도 재고·기록 유지 (`webapp/rental_state.json`) | `save_state()` |
 
 #### 실행 화면
@@ -99,7 +99,7 @@ gwaje2-shared-rental/
 ├── rental_before.py          # 구조 개선 전: 한 함수에 if/elif 로 규칙 처리
 ├── rental_after.py           # 구조 개선 후: Strategy 패턴 + 역할 분리
 ├── rental_changed.py         # 기능 변경: 수량·날짜·연체료 상한 → 웹 버전이 사용
-├── test_rental.py            # 세 버전 비교 검사 (19개 항목)
+├── test_rental.py            # 세 버전 비교 검사 (51개 항목)
 ├── test_results.txt          # 검사 실행 결과 (실패 0건)
 ├── examples/
 │   └── sample_commands.txt
@@ -110,7 +110,8 @@ gwaje2-shared-rental/
 │       ├── style.css
 │       └── app.js
 └── docs/
-    ├── 보고서.md
+    ├── 과제2_보고서.pdf        # 제출용 보고서 (A4 5쪽)
+    ├── 보고서.html             # 보고서 원본 (HTML)
     └── screenshots/
 ```
 
@@ -173,24 +174,34 @@ python webapp/app.py        # 기본 포트 8000 (환경변수 PORT 로 변경)
 
 ## 5. 검사 결과
 
-```text
-[PASS] 정상 대여 및 반납 출력 결과 일치
-[PASS] 정상 대여 및 반납 저장 데이터 일치
-[PASS] 담요 기한 내 반납 출력 결과 일치
-[PASS] 담요 기한 내 반납 저장 데이터 일치
-[PASS] 품목별 연체료 출력 결과 일치
-[PASS] 품목별 연체료 저장 데이터 일치
-[PASS] 재고 부족 및 복구 출력 결과 일치
-[PASS] 재고 부족 및 복구 저장 데이터 일치
-[PASS] 정상 대여 처리 / 정상 반납 처리 / 반납 후 재고 복구 / 대여 기록 정리
-[PASS] 재고 초과 대여 거절 / 재고 초과 시 재고 유지
-[PASS] 연체료 4500원 / 5000원 경계 / 최대 5000원 적용
-[PASS] 담요 연체료 1000원 유지 / 우산 연체료 0원 유지
+`python test_rental.py` 는 검사마다 **예상**과 **실제**를 함께 출력하고, 결과를 `test_results.txt` 에 저장합니다.
 
-총 검사: 19 건
-실패 0 건
+```text
+[PASS] 정상 대여 및 반납 출력 | 예상: 동일 | 실제: 동일
+[PASS] 정상 대여 및 반납 저장 JSON | 예상: 동일 | 실제: 동일
+...
+[PASS] 잘못된 입력 출력 | 예상: 동일 | 실제: 동일
+[PASS] 잘못된 입력 저장 JSON | 예상: 동일 | 실제: 동일
+[PASS] 수량 0 거절 | 예상: 수량은 1개 이상 입력하세요. | 실제: 수량은 1개 이상 입력하세요.
+[PASS] 없는 날짜(13/45) 거절 | 예상: 날짜 또는 수량을 올바르게 입력하세요. | 실제: 날짜 또는 수량을 올바르게 입력하세요.
+[PASS] 16일 연체료(상한) | 예상: 연체료: 5000원 | 실제: 연체료: 5000원
+[PASS] 보조배터리 규칙이 FeeCap 으로 감싸짐 | 예상: True | 실제: True
+[PASS] 감싼 규칙은 BatteryRule 그대로 | 예상: BatteryRule | 실제: BatteryRule
+
+총 검사: 51건
+실패 0건
 모든 검사 통과!
 ```
+
+| 구분 | 검사 수 | 내용 |
+|---|---:|---|
+| 1부 개선 전 · 후 비교 | 14 | 같은 명령 6묶음의 출력·저장 JSON 비교(12) + 오류 후 재고 유지(2) |
+| 2-1 정상 대여 · 반납 | 5 | 기한, 재고, 연체 없음, 재고 복구, 기록 정리 |
+| 2-2 경계 상황 | 5 | 재고 초과, 재고 유지, 기한 당일 반납, 부분 반납 |
+| 2-3 잘못된 입력 | 10 | 수량 0·문자, 13/45, 없는 품목·동작, 인자 수, 기록 없음, 반납 수량 초과 |
+| 2-4 연체료와 상한 | 6 | 4,500 / 5,000 / 상한 5,000, 담요 1,000 고정, 우산 0원 |
+| 2-5 변경 구조 확인 | 7 | `FeeCap` 타입, `inner` 가 `BatteryRule`, 기간 유지, 상한 값 교체 |
+| 2-6 저장 파일 | 4 | 파일 생성, 저장 재고, 기록 항목, 다시 읽은 기한 |
 
 ---
 

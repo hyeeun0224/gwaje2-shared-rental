@@ -1,6 +1,30 @@
+"""[기능 변경] 공유 물품 대여 프로그램 - 수량·날짜 입력과 보조배터리 연체료 상한.
+
+구조 (rental_after.py 를 그대로 이어받는다)
+  규칙(Strategy)    : BatteryRule / BlanketRule / UmbrellaRule  ← rental_after.py 재사용
+  FeeCap(Decorator) : 다른 규칙을 감싸 연체료에만 상한을 씌운다. 규칙 클래스는 수정하지 않는다.
+  입력              : handle_text   "rent 품목 수량 사용자 날짜"
+  저장              : load_state / save_state (JSON)
+
+이 버전에서 달라진 것
+  1) 명령 형식에 수량과 날짜 문자열이 들어간다.
+  2) 보조배터리 연체료에 5,000원 상한이 붙는다. (FeeCap 데코레이터)
+  3) 대여 기록에 수량·대여일·반납기한을 함께 저장해 부분 반납을 지원한다.
+
+달라지지 않은 것
+  품목별 대여 기간과 담요·우산의 연체료 규칙은 rental_after.py 와 동일하다.
+"""
 import json
 import os
 from datetime import date, timedelta
+
+from rental_after import (
+    RentalRule,
+    BatteryRule,
+    BlanketRule,
+    UmbrellaRule,
+    RentalError,
+)
 
 # ==================================
 # 1. 기본 설정
@@ -12,30 +36,44 @@ DEFAULT_STOCK = {
     "우산": 4
 }
 
+BATTERY_FEE_CAP = 5000   # 보조배터리 연체료 상한 (이번 변경에서 추가된 규칙)
+
+
+# ==================================
+# 2. Decorator: 연체료 상한
+# ==================================
+
+class FeeCap(RentalRule):
+    """다른 규칙을 감싸서 연체료에만 상한을 씌우는 Decorator.
+
+    - period 는 감싼 규칙의 값을 그대로 넘긴다(대여 기간은 바뀌지 않는다).
+    - late_fee 는 감싼 규칙의 계산 결과를 min() 으로 자른다.
+    - BatteryRule 같은 기존 규칙 클래스는 한 줄도 고치지 않는다.
+    """
+
+    def __init__(self, inner, cap):
+        self.inner = inner
+        self.cap = cap
+
+    @property
+    def period(self):
+        return self.inner.period
+
+    def late_fee(self, late_days):
+        return min(self.inner.late_fee(late_days), self.cap)
+
+
 RULES = {
-    "보조배터리": {
-        "period": 2,
-        "fee_type": "daily",
-        "fee": 500,
-        "max_fee": 5000
-    },
-    "담요": {
-        "period": 3,
-        "fee_type": "fixed",
-        "fee": 1000
-    },
-    "우산": {
-        "period": 2,
-        "fee_type": "none",
-        "fee": 0
-    }
+    "보조배터리": FeeCap(BatteryRule(), BATTERY_FEE_CAP),
+    "담요": BlanketRule(),
+    "우산": UmbrellaRule(),
 }
 
 STATE_FILE = "rental_state.json"
 
 
 # ==================================
-# 2. 날짜 처리
+# 3. 날짜 처리
 # ==================================
 
 def parse_date(value, reference_year=None):
@@ -57,7 +95,7 @@ def format_date(d):
 
 
 # ==================================
-# 3. 대여 기록 저장 및 불러오기
+# 4. 대여 기록 저장 및 불러오기
 # ==================================
 
 def load_state(path=STATE_FILE):
@@ -81,28 +119,18 @@ def save_state(state, path=STATE_FILE):
 
 
 # ==================================
-# 4. 연체료 계산
+# 5. 연체료 계산
 # ==================================
 
 def calculate_fee(item, late_days, quantity=1):
+    """규칙 객체에 계산을 맡긴다. 상한은 FeeCap 이 처리하므로 여기서 자르지 않는다."""
     if late_days <= 0:
         return 0
-
-    rule = RULES[item]
-
-    if rule["fee_type"] == "daily":
-        fee = late_days * rule["fee"]
-        fee = min(fee, rule["max_fee"])
-        return fee * quantity
-
-    elif rule["fee_type"] == "fixed":
-        return rule["fee"] * quantity
-
-    return 0
+    return RULES[item].late_fee(late_days) * quantity
 
 
 # ==================================
-# 5. 명령어 처리
+# 6. 명령어 처리
 # ==================================
 
 def handle_text(line, state, path=STATE_FILE):
@@ -147,10 +175,8 @@ def handle_text(line, state, path=STATE_FILE):
                     f"현재 재고는 {available}개입니다."
                 )
 
-            # 반납 기한 계산
-            due_date = rent_date + timedelta(
-                days=RULES[item]["period"]
-            )
+            # 반납 기한 계산 (규칙 객체가 담당)
+            due_date = rent_date + timedelta(days=RULES[item].period)
 
             # 대여 처리
             state["stock"][item] -= quantity
@@ -173,7 +199,7 @@ def handle_text(line, state, path=STATE_FILE):
             )
 
         # ==================================
-        # 6. 반납 처리
+        # 7. 반납 처리
         # ==================================
 
         matches = [
@@ -259,7 +285,7 @@ def handle_text(line, state, path=STATE_FILE):
 
 
 # ==================================
-# 7. 기존 검사 코드 호환용 함수
+# 8. 기존 검사 코드 호환용 함수
 # ==================================
 
 def run(commands, path):
@@ -275,7 +301,7 @@ def run(commands, path):
 
 
 # ==================================
-# 8. 프로그램 실행
+# 9. 프로그램 실행
 # ==================================
 
 def main(path=STATE_FILE):
