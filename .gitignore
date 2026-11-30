@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+rental_state.json
+webapp/rental_state.json
+.DS_Store

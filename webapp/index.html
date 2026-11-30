@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>공유 물품 대여 · 대여 데스크</title>
+<meta name="description" content="보조배터리·담요·우산을 대여하고 반납하는 공유 물품 대여 웹 프로그램" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" />
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">共</span>
+    <span class="brand-text">
+      <strong>공유 물품 대여</strong>
+      <small>Shared Item Desk</small>
+    </span>
+  </div>
+  <div class="topbar-meta">
+    <span class="pill" id="today-pill">—</span>
+    <span class="pill pill-quiet" id="storage-pill">rental_state.json</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">과제 2 · Strategy 패턴 적용 프로그램</p>
+    <h1>필요한 만큼,<br /><em>필요한 동안.</em></h1>
+    <p class="lede">
+      보조배터리·담요·우산을 빌리고 돌려주는 공유 물품 대여 데스크입니다.
+      대여 기한과 연체료는 품목마다 다른 규칙으로 계산되고, 모든 기록은 JSON 파일에 저장됩니다.
+    </p>
+  </section>
+
+  <div class="layout">
+    <!-- ============ 대여 / 반납 ============ -->
+    <section class="card desk" aria-labelledby="desk-title">
+      <div class="card-head">
+        <h2 id="desk-title">대여 데스크</h2>
+        <div class="segmented" role="tablist" aria-label="동작 선택">
+          <button class="seg is-active" role="tab" aria-selected="true" data-action="rent">대여</button>
+          <button class="seg" role="tab" aria-selected="false" data-action="return">반납</button>
+        </div>
+      </div>
+
+      <form id="desk-form" novalidate>
+        <fieldset class="field">
+          <legend>품목</legend>
+          <div class="items" id="item-grid"></div>
+        </fieldset>
+
+        <div class="return-hint" id="return-hint" hidden>
+          <p class="return-hint-title">반납할 기록을 고르면 사용자와 품목이 채워집니다.</p>
+          <div class="loan-chips" id="loan-chips"></div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="quantity">수량</label>
+            <div class="stepper">
+              <button type="button" class="step" data-step="-1" aria-label="수량 줄이기">−</button>
+              <input id="quantity" name="quantity" type="number" min="1" max="99" value="1" inputmode="numeric" />
+              <button type="button" class="step" data-step="1" aria-label="수량 늘리기">+</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="date">날짜</label>
+            <input id="date" name="date" type="date" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="user">사용자</label>
+          <input id="user" name="user" type="text" placeholder="이름을 입력하세요 (예: 오혜은)" autocomplete="off" maxlength="20" />
+        </div>
+
+        <button class="submit" id="submit" type="submit">
+          <span class="submit-label">대여 처리</span>
+          <span class="submit-arrow" aria-hidden="true">→</span>
+        </button>
+      </form>
+
+      <div class="result" id="result" aria-live="polite" data-tone="idle">
+        <span class="result-tag" id="result-tag">안내</span>
+        <pre id="result-text">품목과 사용자, 날짜를 입력하고 대여 처리를 누르세요.
+처리 결과는 콘솔 프로그램과 같은 형식으로 표시됩니다.</pre>
+        <code class="result-cmd" id="result-cmd" hidden></code>
+      </div>
+    </section>
+
+    <!-- ============ 재고 / 대여 중 ============ -->
+    <div class="side">
+      <section class="card" aria-labelledby="stock-title">
+        <div class="card-head">
+          <h2 id="stock-title">재고 현황</h2>
+          <span class="meta" id="stock-total">—</span>
+        </div>
+        <ul class="stock-list" id="stock-list"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="loans-title">
+        <div class="card-head">
+          <h2 id="loans-title">대여 중인 기록</h2>
+          <span class="meta" id="loans-count">0건</span>
+        </div>
+        <ul class="loan-list" id="loan-list"></ul>
+        <p class="empty" id="loans-empty">아직 대여 중인 물품이 없습니다.</p>
+      </section>
+    </div>
+  </div>
+
+  <!-- ============ 규칙 / 기록 ============ -->
+  <div class="layout layout-lower">
+    <section class="card" aria-labelledby="rules-title">
+      <div class="card-head">
+        <h2 id="rules-title">품목별 규칙</h2>
+        <span class="meta">RULES 딕셔너리</span>
+      </div>
+      <table class="rules">
+        <thead>
+          <tr><th>품목</th><th>대여 기간</th><th>연체료</th></tr>
+        </thead>
+        <tbody id="rules-body"></tbody>
+      </table>
+      <p class="note">
+        보조배터리 연체료는 1일당 500원이며 <strong>최대 5,000원</strong>에서 멈춥니다.
+        계산은 <code>rental_changed.calculate_fee()</code> 가 담당합니다.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="log-title">
+      <div class="card-head">
+        <h2 id="log-title">처리 기록</h2>
+        <div class="head-actions">
+          <span class="meta" id="log-count">0건</span>
+          <button class="ghost" id="reset" type="button">초기 상태로</button>
+        </div>
+      </div>
+      <ol class="log" id="log"></ol>
+      <p class="empty" id="log-empty">이번 화면에서 처리한 명령이 여기에 쌓입니다.</p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <p>
+    과제 2 · 공유 물품 대여 프로그램 — 웹 화면은 <code>rental_changed.py</code> 의
+    <code>handle_text()</code> · <code>load_state()</code> 를 그대로 호출합니다.
+  </p>
+  <p class="foot-links">
+    <a href="https://github.com/hyeeun0224/gwaje2-shared-rental" target="_blank" rel="noreferrer">GitHub 저장소</a>
+  </p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
